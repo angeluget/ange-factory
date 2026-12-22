@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 import pytest
-from accountable import db
+from accountable import cli, db
 from accountable.bills.tables import bills
 from accountable.company.tables import company_settings
 from accountable.crm.tables import activities, contacts, deals
@@ -33,6 +33,23 @@ def full_file(migrated_file, tmp_path_factory) -> Path:
 def full(api, database, full_file):
     db.dispose()
     shutil.copyfile(full_file, database)
+    return api
+
+
+@pytest.fixture(scope="module")
+def booked_file(full_file, tmp_path_factory) -> Path:
+    """The full database with its books caught up, which only the accounting routes read."""
+    path = tmp_path_factory.mktemp("booked") / "booked.db"
+    shutil.copyfile(full_file, path)
+    with using_database(path), db.writing() as conn:
+        cli.catch_up_books(conn)
+    return path
+
+
+@pytest.fixture
+def booked(api, database, booked_file):
+    db.dispose()
+    shutil.copyfile(booked_file, database)
     return api
 
 
@@ -65,6 +82,9 @@ def test_the_data_really_is_at_the_limits(full):
         assert conn.scalar(select(func.count()).select_from(bills)) == 1000
         statuses = set(conn.scalars(select(invoices.c.status)))
     assert statuses == {"draft", "issued", "void"}
+
+
+def test_the_invoices_at_the_limits_show_every_status(full):
     shown = {invoice["shows_as"] for invoice in full.get("/api/invoices").json()}
     assert shown == {"draft", "issued", "part_paid", "overdue", "paid", "void"}
 
@@ -78,6 +98,14 @@ CASH_FLOW_MONTH = "/api/cash-flow/expected?month=2026-11"
 )
 def test_the_dashboard_and_its_money_section_are_quick(full, path):
     elapsed = median_ms(full, path)
+    print(f"{path}: {elapsed:.1f}ms")
+    assert elapsed < DASHBOARD_LIMIT_MS
+
+
+@pytest.mark.parametrize("path", ["/api/accounting/balances", "/api/accounting/months"])
+def test_balances_and_monthly_totals_are_quick(booked, path):
+    assert booked.get("/api/accounting/months").json()["months"]
+    elapsed = median_ms(booked, path)
     print(f"{path}: {elapsed:.1f}ms")
     assert elapsed < DASHBOARD_LIMIT_MS
 

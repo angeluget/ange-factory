@@ -66,11 +66,9 @@ function show(rows: Row[] | undefined, address = "/", extra = {}) {
   return handlers;
 }
 
+/** Read straight from the table, because a role query reads every element, which is slow on 50 rows. */
 function names() {
-  return screen
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[0].textContent);
+  return [...document.querySelectorAll("tbody tr")].map((row) => row.querySelector("td")!.textContent);
 }
 
 function address() {
@@ -78,7 +76,8 @@ function address() {
 }
 
 async function sortBy(header: string) {
-  await user().click(screen.getByRole("button", { name: header }));
+  const headings = within(document.querySelector("thead")!);
+  await user().click(headings.getByRole("button", { name: header }));
 }
 
 describe("search", () => {
@@ -99,9 +98,9 @@ describe("search", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("covers every row, not just the current page", async () => {
+  it("covers every row, not just the current page", () => {
     show(many(120));
-    await user().type(screen.getByRole("searchbox"), "quito");
+    fireEvent.change(screen.getByLabelText("Search things"), { target: { value: "quito" } });
     expect(names()).toEqual(["Row 075"]);
   });
 
@@ -179,10 +178,10 @@ describe("paging", () => {
 
   it("moves between pages", async () => {
     show(many(120));
-    await user().click(screen.getByRole("button", { name: "Next" }));
+    await user().click(screen.getByText("Next", { selector: "button" }));
     expect(names()[0]).toBe("Row 051");
     expect(address()).toBe("?page=2");
-    await user().click(screen.getByRole("button", { name: "Previous" }));
+    await user().click(screen.getByText("Previous", { selector: "button" }));
     expect(names()[0]).toBe("Row 001");
     expect(address()).toBe("");
   });

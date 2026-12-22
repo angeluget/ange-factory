@@ -281,7 +281,7 @@ describe("the app, signed out", () => {
 
     expect((await heading()).textContent).toBe("Deals");
     expect(window.location.pathname).toBe("/deals");
-    expect(topBar().getAllByRole("link")).toHaveLength(9);
+    expect(topBar().getAllByRole("link")).toHaveLength(10);
   });
 });
 
@@ -292,13 +292,13 @@ describe("the app, signed in", () => {
     visit("/");
     render(<App />);
     expect((await heading()).textContent).toBe("Dashboard");
-    expect(topBar().getAllByRole("link")).toHaveLength(9);
+    expect(topBar().getAllByRole("link")).toHaveLength(10);
     const bar = within(screen.getByRole("banner"));
     expect(bar.getByLabelText(SEARCH_BOX)).toBeTruthy();
     expect(await bar.findByRole("button", { name: "Menu for Alex Rivera" })).toBeTruthy();
   });
 
-  it("links the top bar to the nine sections, in order, Quotes, Invoices and Bills last", async () => {
+  it("links the top bar to the ten sections, in order, Bills and Accounting last", async () => {
     visit("/");
     render(<App />);
     await heading();
@@ -313,6 +313,7 @@ describe("the app, signed in", () => {
       ["Quotes", "/quotes"],
       ["Invoices", "/invoices"],
       ["Bills", "/bills"],
+      ["Accounting", "/accounting"],
     ]);
   });
 
@@ -335,6 +336,7 @@ describe("the app, signed in", () => {
     ["/quotes", "Quotes"],
     ["/invoices", "Invoices"],
     ["/bills", "Bills"],
+    ["/accounting/journal", "Accounting"],
   ])("gives %s its own address", async (path, title) => {
     render(<App />);
     visit(path);
@@ -536,7 +538,7 @@ describe("the app, signed in", () => {
     render(<App />);
     visit("/no/such/page");
     expect((await heading()).textContent).toBe("This page no longer exists");
-    expect(topBar().getAllByRole("link")).toHaveLength(9);
+    expect(topBar().getAllByRole("link")).toHaveLength(10);
 
     await user().click(screen.getByRole("link", { name: "Back to Dashboard" }));
 
@@ -550,7 +552,7 @@ describe("the app, signed in", () => {
     visit("/settings");
     expect((await heading()).textContent).toBe("Company settings");
     expect(window.location.pathname).toBe("/settings");
-    expect(topBar().getAllByRole("link")).toHaveLength(9);
+    expect(topBar().getAllByRole("link")).toHaveLength(10);
     expect(topBar().queryByRole("link", { current: "page" })).toBeNull();
     expect(await screen.findByLabelText("Company name")).toBeTruthy();
   });

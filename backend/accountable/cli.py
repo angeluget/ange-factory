@@ -6,6 +6,7 @@ which is why they're safe with the app running and why an emptied database isn't
 treated as new. They leave the users table alone, so the made-up teammates are
 still there to sign in as. Seed puts the sample company's settings back, and empty
 leaves the settings alone, because they're the business's details, not records (C4).
+The journal goes with the records, and both then post what's left to post (J7).
 
 They only ever touch the local copy. npm run seed and npm run empty already leave
 the shared app's settings out, and refusing here as well means no slip in a script
@@ -21,13 +22,16 @@ import sys
 
 from sqlalchemy import Connection, delete, func, select
 
-from accountable import db, users
+from accountable import db, ledger, users
+from accountable.bills import books as bills_books
 from accountable.bills import sample_data as bills_sample_data
 from accountable.bills import tables as bills_tables
+from accountable.company import books as company_books
 from accountable.company import sample_data as company_sample_data
 from accountable.company import tables as company_tables
 from accountable.crm import sample_data as crm_sample_data
 from accountable.crm import tables as crm_tables
+from accountable.invoices import books as invoices_books
 from accountable.invoices import sample_data as invoices_sample_data
 from accountable.invoices import tables as invoices_tables
 from accountable.products import sample_data as products_sample_data
@@ -49,6 +53,14 @@ RECORDS = (
 KEPT = (users.users, company_tables.company_settings, company_tables.company_logo)
 
 
+def catch_up_books(conn: Connection) -> None:
+    """Posts whatever the records call for and the books lack, and reverses what no longer
+    matches (J7). Every area's records go to the one call, because an entry nothing calls for
+    is reversed."""
+    wanted = [*invoices_books.wanted(conn), *bills_books.wanted(conn), *company_books.wanted(conn)]
+    ledger.catch_up(conn, wanted, db.utc_now())
+
+
 def fill_sample(conn: Connection) -> None:
     """Every area's sample data, dated from today in the team's zone. The shared app's first start uses this too.
 
@@ -64,6 +76,7 @@ def fill_sample(conn: Connection) -> None:
     company_sample_data.fill(conn, today, db.utc_now())
     quotes_sample_data.fill(conn, today)
     invoices_sample_data.fill(conn, today)
+    catch_up_books(conn)
 
 
 def _counts(conn: Connection) -> dict[str, int]:
@@ -136,6 +149,8 @@ def main(arguments: list[str] | None = None) -> int:
         _wipe(conn)
         if seeding:
             fill_sample(conn)
+        else:
+            catch_up_books(conn)
 
     print("Sample data restored." if seeding else "Database emptied.")
     return 0

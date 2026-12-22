@@ -302,8 +302,9 @@ describe("a draft's page", () => {
 
   it("refuses more than 100 lines", async () => {
     const many = Array.from({ length: 101 }, (_, index) => line(index + 1));
-    const { calls } = await draftPage({ ...DRAFT, lines: many });
-    await user().click(button("Save draft"));
+    // Found by their words, because a role query reads every element, which is slow on 101 lines.
+    const { calls } = open({ ...DRAFT, lines: many });
+    await user().click(await screen.findByText("Save draft", { selector: "button" }));
     expect(await screen.findByText("An invoice can have up to 100 lines")).toBeTruthy();
     expect(sent(calls, "PATCH")).toEqual([]);
   });

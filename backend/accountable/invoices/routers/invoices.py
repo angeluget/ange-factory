@@ -19,7 +19,7 @@ from accountable.company import characters, documents, tax
 from accountable.company.lines import LineToSave, document_figures, lines_of, same_lines, write_lines
 from accountable.company.schemas import rate_text
 from accountable.crm.tables import contacts, deals, organizations
-from accountable.invoices import figures, schemas
+from accountable.invoices import books, figures, schemas
 from accountable.invoices.tables import DRAFT, ISSUED, VOID, invoice_lines, invoices, payments
 from accountable.products.tables import products
 from accountable.users import person, users
@@ -404,6 +404,7 @@ def issue_invoice(
     with db.writing() as conn:
         _save_draft(conn, _draft(conn, invoice_id), body, user, now)
         _issue(conn, invoice_id, user, today, now)
+        books.invoice_issued(conn, invoice_id, user, now)
         return detail(conn, invoice_id, today)
 
 
@@ -422,6 +423,7 @@ def void_invoice(invoice_id: api.PathId, user: CurrentUser, today: api.Today, no
             .where(invoices.c.id == invoice_id)
             .values(status=VOID, voided_by=user, voided_at=now, **who.changed(user, now))
         )
+        books.invoice_voided(conn, invoice_id, user, now)
         return detail(conn, invoice_id, today)
 
 

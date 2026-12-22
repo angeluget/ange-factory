@@ -1001,6 +1001,22 @@ Left as it is: the run instructions below still say the Documents panel sets how
 
 `npm run check` passes: 6,548 tests in 8m 03s, of which 4,442 backend, 1,748 frontend, 339 end-to-end and 19 speed: this branch's tests with main's. One unit test took a second or more, `test_the_data_really_is_at_the_limits` at 1.2s, as before, while another run on the computer was busy.
 
+## The books: build
+
+The books are built on the `books` branch, as `docs/changes/books/plan.md` set out. Every save that moves money posts a journal entry in the same transaction, catching up posts what the records call for at each start and after `seed` and `empty`, and the backend answers balances, monthly totals and entries. Accounting is the tenth section, with four pages that say their report is coming soon. Migration `0012` adds the two journal tables, empty. The end-to-end tests, `e2e/accounting.spec.ts` and the four updated ones, are written and **haven't been run**, so the top bar at ten sections hasn't been seen in a browser on this branch.
+
+**The first deploy (W11):** Render keeps the old version serving while the new one starts, so a record saved on the old one after the new one has caught up has no entry until the next start. Deploy when nobody's using the app, or restart the service once afterwards.
+
+What the build settled, now in the spec:
+
+- **Which records are deleted** (`backend.md`, `architecture.md`): each area gives `main.py` the ids of the records it has, as it gives its holds, so `accounting/` still imports no area. The journal alone can't say, because a bill changed to a total of zero and then deleted posts nothing when it goes.
+- **The events the spec didn't pin down** (`accounting.md`): the opening balance is `set` when entered or changed and `removed` when cleared, and catching up names what it does the same way a save would.
+- **The changes the four checks run after** are made in `backend/tests/books_changes.py`, so `test_books_checks.py` never needs editing.
+
+One change to tests the plan didn't foresee: `test_every_route.py` lists the query parameters that take text, which now include the accounting routes' four.
+
+**Not done: every unit test under a second.** In the last `npm run check:quick`, three took longer: `refuse a 101st line` in `QuoteForm.test.tsx` (1.2s), and `test_seed_before_the_first_start_builds_the_database` and `test_seed_starts_each_count_again_at_1_...` in `test_cli.py` (1.1s each). Alone, each takes about half a second or less. To get the others under, `limits_data.py` now writes its deals in bulk, with the same rows as before.
+
 ## Running Accountable
 
 Accountable runs two ways:
@@ -1114,12 +1130,12 @@ The first start against an empty Supabase project builds the tables and fills th
 
 #### Clear the sample data
 
-When the team is ready to type in its own records, run this in Supabase's SQL Editor. It removes every organization, contact, deal, activity, stage change, product, quote, invoice, payment and bill, and starts the counts that number quotes and invoices again at 1. It also resets the company settings, so the made-up company is gone: no company name, address, email or phone, Sales tax at 0%, payment terms of 30 days, QT- and INV- as the prefixes, the Classic design in Midnight, no logo, no opening balance, and nobody shown as having changed them. It leaves the people and the tables in place. It's one transaction, so if any part fails, nothing changes.
+When the team is ready to type in its own records, run this in Supabase's SQL Editor. It removes every organization, contact, deal, activity, stage change, product, quote, invoice, payment, bill and journal entry, and starts the counts that number quotes and invoices again at 1. It also resets the company settings, so the made-up company is gone: no company name, address, email or phone, Sales tax at 0%, payment terms of 30 days, QT- and INV- as the prefixes, the Classic design in Midnight, no logo, no opening balance, and nobody shown as having changed them. It leaves the people and the tables in place. It's one transaction, so if any part fails, nothing changes.
 
 ```sql
 begin;
 truncate table quote_lines, quotes, payments, invoice_lines, invoices, activities, stage_changes, deals, contacts,
-  organizations, bills, products, number_counters;
+  organizations, bills, products, number_counters, journal_lines, journal_entries;
 delete from company_logo;
 update company_settings set
   company_name = default, address = default, email = default, phone = default,

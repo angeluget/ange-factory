@@ -50,6 +50,8 @@ Accountable keeps double-entry books behind the other sections. Nobody types int
 | Its amount or date changes | A reversal, then a new entry |
 | It's cleared | A reversal |
 
+  The opening balance's events are `set`, when it's entered or changed, a change to zero included, and `removed`, when it's cleared.
+
   A save posts only what changes an entry's date, accounts or amounts. A bill's supplier, number, due date or notes, or a company setting other than the opening balance, post nothing. Each entry of a bill is judged on its own, so a new category leaves the paid entry as it is.
 - **J5.** An entry is posted in the same transaction as the change that causes it, so a record never exists without its entry, or an entry without its record. A save that's refused or fails posts nothing.
 - **J6.** Each entry records:
@@ -64,7 +66,7 @@ Accountable keeps double-entry books behind the other sections. Nobody types int
 | What it reverses | The entry it cancels, on a reversing entry only |
 
   The description means an entry can still be named after its record is deleted. A reversal keeps the description of the entry it cancels.
-- **J7.** **The books catch up with the records** as the backend starts, after the migrations and before it answers anything, and at the end of `npm run seed` and `npm run empty`. Whatever the records call for and the books lack is posted, and an entry that no longer matches its record is reversed. This is how records from before the books, and the sample data, get their entries. A void invoice with no entries gets its entry and the reversal. With nothing to catch up, nothing is written.
+- **J7.** **The books catch up with the records** as the backend starts, after the migrations and before it answers anything, and at the end of `npm run seed` and `npm run empty`. Whatever the records call for and the books lack is posted, and an entry that no longer matches its record is reversed. This is how records from before the books, and the sample data, get their entries. A void invoice with no entries gets its entry and the reversal. Each entry it posts has the event a save would give it: `issued`, `recorded`, `added`, `marked_paid` or `set`. An entry it replaces, and the new one, are `changed`, or `set` for the opening balance. An entry it reverses for a record that's gone is `deleted`, or `removed` for the opening balance, and `marked_unpaid` for a bill that's no longer paid. With nothing to catch up, nothing is written.
 - **J8.** An entry posted by catching up is put down to whoever the record says: the invoice's `issued_by`, and `voided_by` for its reversal, the payment's `created_by`, the bill's `created_by`, its `updated_by` for the paid entry, and the settings' `updated_by` for the opening balance. A record from before sign-in puts down nobody. What happened to a record before the books, such as an earlier amount or a deleted payment, leaves no entry.
 - **J9.** These are always true, on the sample data and after every kind of change:
   - Every entry balances.
