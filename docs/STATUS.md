@@ -1003,7 +1003,7 @@ Left as it is: the run instructions below still say the Documents panel sets how
 
 ## The books: build
 
-The books are built on the `books` branch, as `docs/changes/books/plan.md` set out. Every save that moves money posts a journal entry in the same transaction, catching up posts what the records call for at each start and after `seed` and `empty`, and the backend answers balances, monthly totals and entries. Accounting is the tenth section, with four pages that say their report is coming soon. Migration `0012` adds the two journal tables, empty. The end-to-end tests, `e2e/accounting.spec.ts` and the four updated ones, are written and **haven't been run**, so the top bar at ten sections hasn't been seen in a browser on this branch.
+The books are built on the `books` branch, as `docs/changes/books/plan.md` set out. Every save that moves money posts a journal entry in the same transaction, catching up posts what the records call for at each start and after `seed` and `empty`, and the backend answers balances, monthly totals and entries. Accounting is the tenth section, with four pages that say their report is coming soon. Migration `0012` adds the two journal tables, empty. The end-to-end tests, `e2e/accounting.spec.ts` and the four updated ones, are written and **haven't been run**. ui-check has looked at the four pages and the ten-section top bar in a browser and found nothing broken or off-brand (`docs/changes/books/ui-check.md`).
 
 **The first deploy (W11):** Render keeps the old version serving while the new one starts, so a record saved on the old one after the new one has caught up has no entry until the next start. Deploy when nobody's using the app, or restart the service once afterwards.
 
@@ -1015,7 +1015,7 @@ What the build settled, now in the spec:
 
 One change to tests the plan didn't foresee: `test_every_route.py` lists the query parameters that take text, which now include the accounting routes' four.
 
-**Not done: every unit test under a second.** In the last `npm run check:quick`, three took longer: `refuse a 101st line` in `QuoteForm.test.tsx` (1.2s), and `test_seed_before_the_first_start_builds_the_database` and `test_seed_starts_each_count_again_at_1_...` in `test_cli.py` (1.1s each). Alone, each takes about half a second or less. To get the others under, `limits_data.py` now writes its deals in bulk, with the same rows as before.
+**Not done: every unit test under a second.** The times vary from run to run. In `npm run check:quick` runs, up to three have taken longer: `refuse a 101st line` in `QuoteForm.test.tsx` (1.2s), and `test_seed_before_the_first_start_builds_the_database` and `test_seed_starts_each_count_again_at_1_...` in `test_cli.py` (up to 1.2s). Alone, each takes about half a second or less. To get the others under, `limits_data.py` now writes its deals in bulk, with the same rows as before.
 
 ## Running Accountable
 
