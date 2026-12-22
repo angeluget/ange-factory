@@ -52,7 +52,7 @@ An invoice due today isn't overdue, as a deal due today isn't late. Days late is
 
 ### Voiding
 
-- **V14.** Void invoice puts right a mistake in an issued invoice. It asks first: "Void INV-0042? It keeps its number and is marked VOID. This can't be undone." A void invoice keeps its number and everything on it, and nothing is owed on it. An invoice with payments can't be voided: Void isn't offered, and the API refuses with a 409, "This invoice has payments, so it can't be voided." A draft is deleted rather than voided, and the API refuses to void one with "A draft is deleted rather than voided.", or a void invoice with "This invoice is already void." To bill again, start a new invoice on the deal.
+- **V14.** Void invoice puts right a mistake in an issued invoice. It asks first: "Void INV-0042? It keeps its number and is marked VOID. This can't be undone." A void invoice keeps its number and everything on it, and nothing is owed on it. Voiding reverses its journal entry ([J4](accounting.md#journal-entries)). An invoice with payments can't be voided: Void isn't offered, and the API refuses with a 409, "This invoice has payments, so it can't be voided." A draft is deleted rather than voided, and the API refuses to void one with "A draft is deleted rather than voided.", or a void invoice with "This invoice is already void." To bill again, start a new invoice on the deal.
 
 ### Payments
 
@@ -66,7 +66,7 @@ An invoice due today isn't overdue, as a deal due today isn't late. Days late is
 | Reference | Optional. Up to 100 characters, such as a check number | Keep the reference to 100 characters or fewer |
 
 - **V16.** The backend checks the amount against what's owed inside the payment's own save, under the write lock, so two payments recorded at the same moment can never add up to more than the total. A payment that brings what's owed to zero makes the invoice Paid. A draft or a void invoice can't take a payment.
-- **V17.** A payment entered by mistake can be deleted, after asking: "Delete this payment of $500.00? What's owed goes back up to $1,250.00." A paid invoice then shows as part paid, issued or overdue again (V3). A payment can't be edited: delete it and record it again.
+- **V17.** A payment entered by mistake can be deleted, after asking: "Delete this payment of $500.00? What's owed goes back up to $1,250.00." A paid invoice then shows as part paid, issued or overdue again (V3). The payment's journal entry is reversed (J4). A payment can't be edited: delete it and record it again.
 - **V18.** Each payment shows who recorded it and when, such as "Recorded by Alex Rivera on Oct 30, 2026", with the name following U8. The backend takes the person from the token, as for every save (U7).
 
 ### The invoice page

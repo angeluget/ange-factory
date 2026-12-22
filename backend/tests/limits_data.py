@@ -11,9 +11,10 @@ import os
 import sys
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 
-from sqlalchemy import Connection, insert, select, update
+from sqlalchemy import Connection, bindparam, insert, select, update
 
 ORGANIZATIONS = 120
 CONTACTS = 1000
@@ -67,7 +68,6 @@ def _crm_and_products(
 ) -> tuple[Sequence[int], Sequence[int], Sequence[int]]:
     """The organizations', deals' and products' ids, in the order they were added."""
     from accountable import users, who
-    from accountable.crm import rules
     from accountable.crm.tables import activities, contacts, organizations
     from accountable.products.tables import name_key, products
 
@@ -102,44 +102,7 @@ def _crm_and_products(
         ],
     ).all()
 
-    deal_ids = []
-    for number in range(DEALS):
-        stage = STAGE_SHARE[number]
-        steps = [*rules.OPEN_STAGES[: 1 + number % 4]]
-        close = (
-            today - timedelta(days=number % 330)
-            if stage in rules.CLOSED_STAGES
-            else today + timedelta(days=number % 90 - 10)
-        )
-        deal_id = rules.add_deal(
-            conn,
-            {
-                "name": f"Deal {number:03d} for a long stretch of work",
-                "organization_id": organization_ids[number % ORGANIZATIONS],
-                "main_contact_id": contact_ids[number % CONTACTS],
-                "stage": "new",
-                "value": 5000 + number * 137 % 90000,
-                "close_date": close,
-            },
-            today=today,
-            now=now,
-            user_id=users.teammate(number),
-        )
-        path = [
-            step
-            for step in steps[1:]
-            if stage not in rules.OPEN_STAGES or rules.OPEN_STAGES.index(step) <= rules.OPEN_STAGES.index(stage)
-        ]
-        for step in [*path, stage]:
-            rules.change_stage(
-                conn,
-                deal_id,
-                step,
-                today=close if step == stage else today,
-                now=now,
-                user_id=users.teammate(number + 1),
-            )
-        deal_ids.append(deal_id)
+    deal_ids = _deals(conn, today, now, organization_ids, contact_ids)
 
     rows = []
     for number in range(ACTIVITIES):
@@ -174,6 +137,78 @@ def _crm_and_products(
         ],
     ).all()
     return organization_ids, deal_ids, product_ids
+
+
+def _deals(
+    conn: Connection, today: date, now: datetime, organization_ids: Sequence[int], contact_ids: Sequence[int]
+) -> Sequence[int]:
+    """The rows that adding each deal as New and moving it a stage at a time would leave, written
+    in bulk, since going through the rules a deal at a time takes about a second."""
+    from accountable import users, who
+    from accountable.crm import rules
+    from accountable.crm.tables import contacts, deals, stage_changes
+
+    rows, moves, winners = [], [], []
+    for number, stage in enumerate(STAGE_SHARE[:DEALS]):
+        path = _path(number, stage)
+        mover = users.teammate(number + 1)
+        close = (
+            today - timedelta(days=number % 330)
+            if stage in rules.CLOSED_STAGES
+            else today + timedelta(days=number % 90 - 10)
+        )
+        rows.append(
+            {
+                "name": f"Deal {number:03d} for a long stretch of work",
+                "organization_id": organization_ids[number % ORGANIZATIONS],
+                "main_contact_id": contact_ids[number % CONTACTS],
+                "stage": stage,
+                "probability": rules.USUAL_PROBABILITY[stage],
+                "value": 5000 + number * 137 % 90000,
+                "close_date": close,
+                # Each goes to the top of its column.
+                "position": -STAGE_SHARE[:number].count(stage),
+                **who.added(users.teammate(number), now),
+                **(who.changed(mover, now) if len(path) > 1 else {}),
+            }
+        )
+        moves.append([(before, after, mover) for before, after in pairwise(path)])
+        if stage == "won":
+            winners.append({"contact": contact_ids[number % CONTACTS], **who.changed(mover, now)})
+
+    deal_ids = conn.scalars(insert(deals).returning(deals.c.id, sort_by_parameter_order=True), rows).all()
+    conn.execute(
+        insert(stage_changes),
+        [
+            {
+                "deal_id": deal_id,
+                "from_stage": before,
+                "to_stage": after,
+                "changed_at": now,
+                "created_at": now,
+                "created_by": mover,
+            }
+            for deal_id, steps in zip(deal_ids, moves, strict=True)
+            for before, after, mover in steps
+        ],
+    )
+    conn.execute(
+        update(contacts)
+        .where(contacts.c.id == bindparam("contact"), contacts.c.status != "customer")
+        .values(status="customer"),
+        winners,
+    )
+    return deal_ids
+
+
+def _path(number: int, stage: str) -> list[str]:
+    """The stages a deal has been through, up to the one it's in. Some skip the middle ones."""
+    from accountable.crm import rules
+
+    passed = rules.OPEN_STAGES[: 1 + number % 4]
+    if stage in rules.OPEN_STAGES:
+        passed = [step for step in passed if rules.OPEN_STAGES.index(step) < rules.OPEN_STAGES.index(stage)]
+    return list(dict.fromkeys(["new", *passed, stage]))
 
 
 def _quotes(conn: Connection, today: date, now: datetime, deal_ids: Sequence[int], product_ids: Sequence[int]) -> None:

@@ -21,7 +21,10 @@ from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from accountable import api, auth, cli, db, search, settings, users
+from accountable import api, auth, cli, db, ledger, search, settings, users
+from accountable.accounting import router as accounting
+from accountable.accounting import schemas as accounting_schemas
+from accountable.bills import books as bills_books
 from accountable.bills import cash as bills_cash
 from accountable.bills import router as bills
 from accountable.bills import schemas as bills_schemas
@@ -29,6 +32,7 @@ from accountable.bills import tables as bills_tables
 from accountable.cash import Cash
 from accountable.cashflow import router as cashflow
 from accountable.cashflow import schemas as cashflow_schemas
+from accountable.company import books as company_books
 from accountable.company import router as company_settings
 from accountable.company import schemas as company_schemas
 from accountable.company.documents import Numbered
@@ -37,6 +41,7 @@ from accountable.crm import schemas as crm_schemas
 from accountable.crm import search as crm_search
 from accountable.crm.routers import activities, contacts, dashboard, deals, meta, organizations
 from accountable.holds import Hold
+from accountable.invoices import books as invoices_books
 from accountable.invoices import cash as invoices_cash
 from accountable.invoices import schemas as invoices_schemas
 from accountable.invoices import tables as invoices_tables
@@ -67,6 +72,8 @@ class Area:
     """The money it moves or expects, for the cash flow (Y1 to Y22)."""
     numbered: Sequence[Numbered] = ()
     """Where its documents keep the numbers they take, so a new prefix can't match one (B6)."""
+    sources: Sequence[ledger.Source] = ()
+    """Its records that post to the books, so the books can tell which have been deleted (J10)."""
 
     @property
     def route_starts(self) -> set[str]:
@@ -88,7 +95,7 @@ AREAS = [
         cash=crm_cash.CASH,
     ),
     Area(routers=[products.router], messages=products_schemas.FIELD_MESSAGES, kinds=products_search.KINDS),
-    Area(routers=[company_settings.router], messages=company_schemas.FIELD_MESSAGES),
+    Area(routers=[company_settings.router], messages=company_schemas.FIELD_MESSAGES, sources=company_books.SOURCES),
     Area(
         routers=[quotes.router],
         messages=quotes_schemas.FIELD_MESSAGES,
@@ -102,11 +109,20 @@ AREAS = [
         holds=invoices_tables.HOLDS,
         cash=invoices_cash.CASH,
         numbered=invoices_tables.NUMBERED,
+        sources=invoices_books.SOURCES,
     ),
     # Bills aren't searched from the top bar (K1), and each one holds its supplier (D4).
-    Area(routers=[bills.router], messages=bills_schemas.FIELD_MESSAGES, holds=bills_tables.HOLDS, cash=bills_cash.CASH),
+    Area(
+        routers=[bills.router],
+        messages=bills_schemas.FIELD_MESSAGES,
+        holds=bills_tables.HOLDS,
+        cash=bills_cash.CASH,
+        sources=bills_books.SOURCES,
+    ),
     # The cash flow keeps no records, and reads every area's money from the app.
     Area(routers=[cashflow.router], messages=cashflow_schemas.FIELD_MESSAGES),
+    # What the reports to come will read, from the books alone (J10).
+    Area(routers=[accounting.router], messages=accounting_schemas.FIELD_MESSAGES),
 ]
 
 
@@ -128,6 +144,7 @@ def make_app(
     app.state.holds = [hold for area in AREAS for hold in area.holds]
     app.state.cash = [area.cash for area in AREAS if area.cash is not None]
     app.state.numbered = [numbered for area in AREAS for numbered in area.numbered]
+    app.state.sources = [source for area in AREAS for source in area.sources]
 
     # Each middleware added goes outside the ones before it, so a request meets these
     # in the opposite order: the host, then the token, then the body's size, then its
@@ -174,6 +191,9 @@ def _lifespan(shared: settings.Shared | None) -> Callable[[FastAPI], AbstractAsy
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         # Migrations, then on Postgres the row-level security check. Either failing stops the start.
         db.prepare_database(cli.fill_sample)
+        # Records from before the books, or saved by an old version during a deploy, get their entries (J7).
+        with db.writing() as conn:
+            cli.catch_up_books(conn)
         if shared is None:
             # A database from before sign-in has nobody to sign in as.
             with db.writing() as conn:

@@ -31,12 +31,12 @@ const SHARED_APP_SETTINGS = {
   VITE_SUPABASE_PUBLISHABLE_KEY: "nothing",
 };
 
-test("the top bar links to the nine sections and the app opens on the dashboard", async ({ page }) => {
+test("the top bar links to the ten sections and the app opens on the dashboard", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
 
   const sections = page.getByRole("navigation", { name: "Sections" });
-  await expect(sections.getByRole("link")).toHaveCount(9);
+  await expect(sections.getByRole("link")).toHaveCount(10);
   for (const name of [
     "Organizations",
     "Contacts",
@@ -46,6 +46,7 @@ test("the top bar links to the nine sections and the app opens on the dashboard"
     "Quotes",
     "Invoices",
     "Bills",
+    "Accounting",
     "Dashboard",
   ]) {
     await sections.getByRole("link", { name }).click();

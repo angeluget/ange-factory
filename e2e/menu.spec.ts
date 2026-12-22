@@ -27,6 +27,7 @@ const SECTIONS = [
   "/quotes",
   "/invoices",
   "/bills",
+  "/accounting",
 ];
 const SEARCH_BOX = "Search organizations, contacts, deals and products";
 
@@ -122,8 +123,8 @@ test("the menu button can be reached by Tab, shows a focus ring, and its menu wo
   await expect(page.locator("tbody tr").first()).toBeVisible();
 
   const sections = page.getByRole("navigation", { name: "Sections" }).getByRole("link");
-  await expect(sections).toHaveCount(9);
-  for (let index = 0; index < 9; index += 1) {
+  await expect(sections).toHaveCount(10);
+  for (let index = 0; index < 10; index += 1) {
     await page.keyboard.press("Tab");
     await expect(sections.nth(index)).toBeFocused();
   }
@@ -255,7 +256,7 @@ test("the menu is on every screen and works there", async ({ page, request, expe
   const screens: [string, RegExp | string][] = [
     ...SECTIONS.map((path): [string, RegExp] => [
       path,
-      /^(Dashboard|Organizations|Contacts|Deals|Pipeline|Products|Quotes|Invoices|Bills)$/,
+      /^(Dashboard|Organizations|Contacts|Deals|Pipeline|Products|Quotes|Invoices|Bills|Accounting)$/,
     ]),
     [`/deals/${deal.id}`, "Menu everywhere"],
     [`/deals/${gone.id}`, "This deal no longer exists"],

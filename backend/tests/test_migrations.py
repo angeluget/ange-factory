@@ -8,6 +8,7 @@ from accountable.company import documents
 from accountable.company.tables import company_logo, company_settings, number_counters
 from accountable.crm.tables import activities, contacts, deals, organizations, stage_changes
 from accountable.invoices.tables import invoice_lines, invoices, payments
+from accountable.ledger import journal_entries, journal_lines
 from accountable.products.tables import products
 from accountable.quotes.tables import quote_lines, quotes
 from accountable.users import users
@@ -875,3 +876,37 @@ def test_on_postgres_the_opening_balance_is_64_bit_and_kept_whole(postgres_sql):
         "ALTER TABLE company_settings ADD CONSTRAINT ck_company_settings_opening_balance_together "
         "CHECK ((opening_balance_cents IS NULL) = (opening_balance_on IS NULL));"
     ) in postgres_sql
+
+
+@pytest.fixture
+def database_from_before_the_books(tmp_path, monkeypatch):
+    """At 0011, with records, as the team's database is when the books arrive."""
+    path = tmp_path / "before-books.db"
+    monkeypatch.setenv("ACCOUNTABLE_DB", str(path))
+    db.dispose()
+    fill_at(path, "0011")
+    yield path
+    db.dispose()
+
+
+def test_upgrading_from_before_the_books_keeps_every_row_and_adds_an_empty_journal(database_from_before_the_books):
+    """The books catch up as the backend starts, never in the migration (J7)."""
+    before = everything()
+    assert "journal_entries" not in inspect(db.engine()).get_table_names()
+    db.dispose()
+
+    assert db.prepare_database(nothing) is False
+
+    assert all(before.values())
+    assert everything() == before
+    with db.reading() as conn:
+        for empty in (journal_entries, journal_lines):
+            assert conn.execute(select(func.count()).select_from(empty)).scalar_one() == 0, empty.name
+
+
+def test_on_postgres_the_journal_holds_64_bit_cents_behind_row_level_security(postgres_sql):
+    lines = created(postgres_sql, "journal_lines")
+    assert "debit_cents BIGINT NOT NULL" in lines
+    assert "credit_cents BIGINT NOT NULL" in lines
+    for name in ("journal_entries", "journal_lines"):
+        assert f"ALTER TABLE {name} ENABLE ROW LEVEL SECURITY" in postgres_sql, name

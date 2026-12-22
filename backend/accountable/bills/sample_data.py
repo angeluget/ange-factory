@@ -3,8 +3,9 @@
 Six suppliers are added for the bills, and four of the CRM's customers send bills too, so
 each of those is both. The CRM's sample data goes in first, because these point at its
 organizations. Every bill is due 30 days after its bill date. One due today or later is
-unpaid, and one due before today was paid a few days before its due date, apart from three
-left overdue. Those three, and the two latest trips, are dated from the seeding day, which
+unpaid, and one due before today was paid a few days before its due date, or on the first day
+of the cash flow's first month if that's later, so nothing is paid before the sample opening
+balance. Three are left overdue. Those three, and the two latest trips, are dated from the seeding day, which
 keeps at least 6 bills due in the next 30 days and 3 overdue whatever the day.
 """
 
@@ -14,7 +15,7 @@ from typing import Any
 
 from sqlalchemy import Connection, insert, select
 
-from accountable import who
+from accountable import months, who
 from accountable.bills.tables import bill_number_key, bills
 from accountable.crm.tables import organizations
 from accountable.sample import moment, put_down_to
@@ -209,11 +210,12 @@ def sample_bills(today: date) -> list[SampleBill]:
 
 
 def paid_on(bill: SampleBill, number: int, today: date) -> date | None:
-    """A few days before its due date, once that's passed, and never before its bill date or after today."""
+    """A few days before its due date, once that's passed, and never before its bill date, the
+    cash flow's first month or after today."""
     due = bill.bill_date + DUE_AFTER
     if due >= today or bill.left_overdue:
         return None
-    return due - timedelta(days=2 + number % 5)
+    return max(due - timedelta(days=2 + number % 5), months.last_months(today)[0].first_day)
 
 
 def _put_down_to(number: int, bill_date: date, paid: date | None, today: date) -> dict[str, Any]:

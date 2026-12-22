@@ -11,7 +11,7 @@ from sqlalchemy import Connection, Row, delete, func, insert, select
 
 from accountable import api, db
 from accountable.auth import CurrentUser
-from accountable.invoices import figures, schemas
+from accountable.invoices import books, figures, schemas
 from accountable.invoices.routers.invoices import detail, get_row, refuse
 from accountable.invoices.tables import ISSUED, payments
 
@@ -55,14 +55,19 @@ def record_payment(
             raise refuse(schemas.NO_PAYMENT_TAKEN)
         owed = figures.owed(invoice.status, invoice.total_cents, _paid(conn, invoice_id))
         _refuse_a_bad_payment(body, invoice, owed, today)
-        conn.execute(
-            insert(payments).values(invoice_id=invoice_id, **body.model_dump(), created_by=user, created_at=now)
-        )
+        payment_id = conn.execute(
+            insert(payments)
+            .values(invoice_id=invoice_id, **body.model_dump(), created_by=user, created_at=now)
+            .returning(payments.c.id)
+        ).scalar_one()
+        books.payment_recorded(conn, payment_id, user, now)
         return detail(conn, invoice_id, today)
 
 
 @router.delete("/{invoice_id}/payments/{payment_id}")
-def delete_payment(invoice_id: api.PathId, payment_id: api.PathId, today: api.Today) -> schemas.InvoiceDetail:
+def delete_payment(
+    invoice_id: api.PathId, payment_id: api.PathId, user: CurrentUser, today: api.Today, now: api.Now
+) -> schemas.InvoiceDetail:
     """What's owed goes back up, and a paid invoice shows as part paid, issued or overdue again (V17)."""
     with db.writing() as conn:
         get_row(conn, invoice_id)
@@ -70,4 +75,5 @@ def delete_payment(invoice_id: api.PathId, payment_id: api.PathId, today: api.To
         if conn.scalar(select(payments.c.id).where(this_payment)) is None:
             raise HTTPException(404, "Payment not found")
         conn.execute(delete(payments).where(this_payment))
+        books.payment_deleted(conn, payment_id, user, now)
         return detail(conn, invoice_id, today)

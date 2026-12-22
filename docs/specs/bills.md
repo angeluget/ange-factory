@@ -38,7 +38,7 @@ Part of the [spec](../spec.md), which has the summary, the terms, the quality ru
 |---|---|---|---|
 | Bill | Supplier, Bill number, Bill date, Due date, Amount, Category | Tax, Paid on, Notes | Bill date: today. Due date: 30 days after the bill date. Tax: $0.00. Paid on: blank, so unpaid. |
 
-- **E17.** Delete asks first (D1), in a dialog that names the bill and its supplier and says it can't be undone: "Delete bill INV-0042 from Northwind Software? It will leave the dashboard's Money section. This can't be undone." Nothing else is deleted with it. After a delete from the bill's page, the app returns to Bills (R4).
+- **E17.** Delete asks first (D1), in a dialog that names the bill and its supplier and says it can't be undone: "Delete bill INV-0042 from Northwind Software? It will leave the dashboard's Money section. This can't be undone." Nothing else is deleted with it. The bill's journal entries stay, each cancelled by a reversing entry ([J4](accounting.md#journal-entries)). After a delete from the bill's page, the app returns to Bills (R4).
 
 ## Bill page
 

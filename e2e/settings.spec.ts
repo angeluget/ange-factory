@@ -87,7 +87,7 @@ test("the menu opens Company settings, with no section marked as current", async
   await expect(page.getByText(`Last changed by Dana Whitfield on ${today()}`)).toBeVisible();
   await expect(page.getByText("No company name yet.")).toHaveCount(0);
   const sections = page.getByRole("navigation", { name: "Sections" });
-  await expect(sections.getByRole("link")).toHaveCount(9);
+  await expect(sections.getByRole("link")).toHaveCount(10);
   await expect(sections.locator('[aria-current="page"]')).toHaveCount(0);
 });
 

@@ -8,6 +8,7 @@ from accountable.company.sample_data import SAMPLE_COMPANY, SAMPLE_LOGO
 from accountable.company.tables import company_logo, company_settings
 from accountable.crm.tables import organizations
 from accountable.invoices.tables import invoices
+from accountable.ledger import journal_entries
 from accountable.quotes.tables import quote_lines, quotes
 from conftest import TODAY, insert_row
 from sqlalchemy import func, insert, select, update
@@ -125,6 +126,36 @@ def test_empty_removes_every_record(with_records, monkeypatch):
     answer(monkeypatch, "yes\n")
     cli.main(["empty"])
     assert counts() == EMPTY
+
+
+def booked() -> list[tuple[str, int]]:
+    """Each journal entry's record."""
+    with db.reading() as conn:
+        rows = conn.execute(select(journal_entries.c.source, journal_entries.c.source_id))
+        return [tuple(row) for row in rows]
+
+
+def test_seed_clears_the_journal_and_posts_the_sample_data(with_records):
+    with db.writing() as conn:
+        cli.catch_up_books(conn)
+
+    cli.main(["seed", "--yes"])
+
+    # Were the old bill's entry kept, catching up would have reversed it.
+    with db.reading() as conn:
+        reversals = select(func.count()).where(
+            journal_entries.c.reverses_id.is_not(None), journal_entries.c.source != "invoice"
+        )
+        assert conn.scalar(reversals) == 0
+    assert {source for source, _id in booked()} == {"invoice", "payment", "bill", "opening_balance"}
+
+
+def test_empty_clears_the_journal_and_posts_the_opening_balance_that_stays(changed_settings):
+    cli.main(["seed", "--yes"])
+    with db.writing() as conn:
+        conn.execute(update(company_settings).values(**OUR_OWN))
+    assert cli.main(["empty", "--yes"]) == 0
+    assert booked() == [("opening_balance", 1)]
 
 
 def test_empty_starts_each_count_again_at_1(database):

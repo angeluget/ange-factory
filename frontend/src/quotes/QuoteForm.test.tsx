@@ -39,8 +39,8 @@ function line(id: number, quantity: number, unit_price_cents: number): QuoteLine
   };
 }
 
-/** The form and its preview, saving the way the quote page does. */
-function Harness({ lines }: { lines: QuoteLine[] }) {
+/** The form, and its preview unless a test has no use for it, saving the way the quote page does. */
+function Harness({ lines, previewed = true }: { lines: QuoteLine[]; previewed?: boolean }) {
   const { form } = useQuoteForm({ valid_until: "2026-12-05", lines }, "2026-11-05");
   const notify = useNotify();
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -58,27 +58,34 @@ function Harness({ lines }: { lines: QuoteLine[] }) {
       <button type="submit" form="quote-form">
         Save quote
       </button>
-      <LivePreview
-        control={form.control}
-        look={{ design: "classic", accent: "#0E6B6B", logo: null, logoUrl: null }}
-        number="QT-0004"
-        quoteDate="2026-11-05"
-        company={SETTINGS.company}
-        preparedFor={SETTINGS.preparedFor}
-        taxLabel="Sales tax"
-        taxRate="8.875"
-      />
+      {previewed && (
+        <LivePreview
+          control={form.control}
+          look={{ design: "classic", accent: "#0E6B6B", logo: null, logoUrl: null }}
+          number="QT-0004"
+          quoteDate="2026-11-05"
+          company={SETTINGS.company}
+          preparedFor={SETTINGS.preparedFor}
+          taxLabel="Sales tax"
+          taxRate="8.875"
+        />
+      )}
     </>
   );
 }
 
-function show(lines: QuoteLine[] = [], saved: unknown = { body: {} }, products: unknown = PRODUCTS): Call[] {
+function show(
+  lines: QuoteLine[] = [],
+  saved: unknown = { body: {} },
+  products: unknown = PRODUCTS,
+  previewed = true,
+): Call[] {
   const calls = mockApi({ "GET /products": products, "PATCH /quotes/4": () => saved });
   const client = new QueryClient({ defaultOptions: queryDefaults });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <Harness lines={lines} />
+        <Harness lines={lines} previewed={previewed} />
         <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -212,9 +219,14 @@ describe("checks before saving", () => {
   });
 
   it("refuse a 101st line", async () => {
-    const calls = show(Array.from({ length: 100 }, (_, index) => line(index + 1, 1, 100)));
-    await addProduct("Extra user seat");
-    await user().click(screen.getByRole("button", { name: "Save quote" }));
+    const hundred = Array.from({ length: 100 }, (_, index) => line(index + 1, 1, 100));
+    // Without the preview, which this check has no use for and which draws all the lines again.
+    const calls = show(hundred, { body: {} }, PRODUCTS, false);
+    // Found by their words and clicked without a pointer's every step, because role queries
+    // and userEvent read the whole page, which is slow with 100 lines on it.
+    fireEvent.click(screen.getByText("Add product", { selector: "button" }));
+    fireEvent.click(await screen.findByText("Extra user seat"));
+    fireEvent.click(screen.getByText("Save quote", { selector: "button" }));
     expect(await screen.findByText("Keep the quote to 100 lines or fewer")).toBeTruthy();
     expect(calls.filter((call) => call.method === "PATCH")).toEqual([]);
   });

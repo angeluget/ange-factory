@@ -472,6 +472,13 @@ def test_the_sample_companys_opening_balance_is_as_of_the_cash_flows_first_day(s
     assert seeded["settings"].opening_balance_on == first_day
 
 
+def test_no_sample_money_moved_before_the_opening_balance(seeded):
+    """So the ledger's Cash today is the cash the dashboard counts from that date (J11)."""
+    opening_on = seeded["settings"].opening_balance_on
+    assert [bill.paid_on for bill in seeded["bills"] if bill.paid_on and bill.paid_on < opening_on] == []
+    assert [payment.paid_on for payment in seeded["payments"] if payment.paid_on < opening_on] == []
+
+
 def test_the_sample_cash_balance_covers_the_year_and_the_forecast_and_stays_above_zero(seeded):
     """So the cash flow shows a year of history and three months of forecast from the first visit (B12, M3)."""
     flow = seeded["cash_flow"]
