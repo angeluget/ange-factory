@@ -14,6 +14,7 @@ Part of the [spec](../spec.md), which has the summary, the terms, the quality ru
 - **W8.** The backend connects to Supabase through its session pooler, on port 5432. The direct connection is IPv6 only on Supabase's free plan, and Render can't reach it.
 - **W9.** The first start against an empty Supabase database builds the tables and adds the sample data in one transaction, so an interrupted first start leaves nothing behind (M1).
 - **W10.** The one PDF library, ReportLab, which makes quotes' and invoices' PDFs alike, installs from `uv.lock` as a wheel with Pillow, with no system packages (W2), so Render's native Python runtime builds and runs it with nothing added to `render.yaml`. The PDFs' fonts are files in the repo ([Libraries](architecture.md#libraries)), so making a PDF reaches nothing outside the app, and Render's wiped disk loses nothing, because a PDF is made when it's downloaded and never kept.
+- **W11.** While a deploy starts, Render keeps the old version serving. On the first deploy with the books, a record saved on the old version after the new one has caught up (J7) has no entry until the next start. So deploy it when nobody's using the app, or restart the service once afterwards.
 
 ## Free plan limits
 

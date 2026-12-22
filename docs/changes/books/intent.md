@@ -47,3 +47,9 @@ A new Accounting section in the menu has four pages for the reports to come: Pro
 - A zero amount posts no line (so a zero opening balance or bill posts no entry), and a negative opening balance debits Owner's equity and credits Cash.
 - A bill is reversed and posted again only when its entry's date, account or amount would change, so editing just its supplier, number, due date or notes posts nothing.
 - `npm run seed`, `npm run empty` and the shared app's clearing steps reset the journal with the records (not counted as changing entries), and an opening balance that survives `empty` gets its entry again.
+- A tenth link overflows the top bar by 50px at 1280px (measured), so below 1680px the links lose their icons and some padding, the gaps shrink and the search box is 140px; from 1680px it all looks as it does today.
+- Some seeding days (Jan 1, 2027, for one) leave a sample bill paid before the opening balance's date, which would break success criterion 4, so the sample data changes to have none.
+- Existing and sample records get their entries from one catch-up that runs at each start and after `seed` and `empty`, not from a second copy of the posting rules in the migration, and each is put down to whoever the record names.
+- Records saved by the old version during the first deploy are picked up at the next start, so deploy it when nobody's using the app or restart once afterwards.
+- Entries keep a short description, because they can't be changed later and a deleted record's entries still have to be named in the Journal.
+- `test_books_checks.py` checks through the API's replies only, so a later change to the code or tables needn't edit it.
